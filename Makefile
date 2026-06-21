@@ -1,6 +1,7 @@
 # Compiler and Flags
 CXX = g++
 CXXFLAGS = -Wall -Wextra -pthread -MMD -MP -O2
+CPPFLAGS = -I$(INC_DIR)
 
 # Directories
 SRC_DIR = src
@@ -11,24 +12,28 @@ BIN_DIR = bin
 # Target binary
 TARGET = $(BIN_DIR)/server
 
+# Linker libraries
+LDLIBS = -lws2_32
+
 # Find all .cpp files in the src directory
 SRCS := $(wildcard $(SRC_DIR)/*.cpp)
 OBJS := $(patsubst $(SRC_DIR)/%.cpp, $(BUILD_DIR)/%.o, $(SRCS))
+DEPS := $(OBJS:.o=.d)
 
 # Default rule
 all: $(TARGET)
 
 # Ensure build and bin directories exist
 $(BUILD_DIR) $(BIN_DIR):
-	mkdir -p $@
+	if not exist $@ mkdir $@
 
 # Compile .cpp files into .o object files
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
 # Link all object files into the final executable
 $(TARGET): $(OBJS) | $(BIN_DIR)
-	$(CXX) $(CXXFLAGS) $(OBJS) -o $(TARGET)
+	$(CXX) $(CXXFLAGS) $(OBJS) -o $(TARGET) $(LDLIBS)
 
 # Clean up build and output files
 clean:
@@ -41,20 +46,5 @@ rebuild: clean all
 run: all
 	./$(TARGET)
 
-# CXX = g++
-# CXXFLAGS = -Wall -pthread -MMD -MP -02
-
-# SRC_DIR = src
-# BUILD_DIR = build
-
-# SRCS := $(wildcard $(SRC_DIR)/*.cpp)
-# OBJS := $(patsubst $(SRC_DIR)/%.cpp, $(BUILD_DIR)/%.o,$(SRCS))
-
-# TARGET = server
-
-# all: $(Target)
-
-# $(BUILD_DIR):
-# 	mkdir -p $(BUILD_DIR)
-
-# $(BUILD_DIR)/%.o:%(SRC_DIR)/%.cpp | 
+# Include auto-generated dependency files
+-include $(DEPS)

@@ -29,8 +29,10 @@ void RedisServer::shutdown(){
     }
 
     if(server_socket!=-1){
-        close(server_socket);
+        closesocket(server_socket);
     }
+
+    WSACleanup();  //=>
 
     std::cout<<"Server Shutdown\n";
 }
@@ -50,14 +52,24 @@ void RedisServer::startPersistance(){
 }
 
 void RedisServer::run(){
+    WSADATA wsaData;
+    int result = WSAStartup(MAKEWORD(2,2), &wsaData);
+//=>
+    if(result != 0){
+        std::cerr << "WSAStartup failed: " << result << "\n";
+        return;
+    }
+
     server_socket = socket(AF_INET,SOCK_STREAM,0);
-    if(server_socket<0){
-        std::cerr<<"Error creating server socket\n";
+    if(server_socket == (int)INVALID_SOCKET){
+        std::cerr << "socket() failed: "
+                << WSAGetLastError()
+                << "\n";
         return;
     }
 
     int opt = 1;
-    setsockopt(server_socket,SOL_SOCKET,SO_REUSEADDR,&opt,sizeof(opt));
+    setsockopt(server_socket,SOL_SOCKET,SO_REUSEADDR,(const char*)&opt,sizeof(opt));
     sockaddr_in server_addr{};
     server_addr.sin_family = AF_INET;
     server_addr.sin_port = htons(port);
@@ -98,7 +110,7 @@ void RedisServer::run(){
                 std::string response = cmdHandler.processCommand(request);
                 send(client_socket,response.c_str(),response.size(),0);
             }
-            close(client_socket);
+            closesocket(client_socket);
         });
     }
     for(auto& t:threads){
